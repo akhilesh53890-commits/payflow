@@ -40,6 +40,7 @@ public class WebhookDispatcher {
     private final int maxRetries;
     private final long backoffInitialDelayMs;
     private final double backoffMultiplier;
+    private final boolean schedulerEnabled;
 
     public WebhookDispatcher(
             WebhookEndpointRepository endpointRepository,
@@ -50,7 +51,8 @@ public class WebhookDispatcher {
             @Value("${payflow.webhook.timeout-ms:5000}") long timeoutMs,
             @Value("${payflow.webhook.max-retries:4}") int maxRetries,
             @Value("${payflow.webhook.backoff-initial-delay-ms:2000}") long backoffInitialDelayMs,
-            @Value("${payflow.webhook.backoff-multiplier:2.0}") double backoffMultiplier
+            @Value("${payflow.webhook.backoff-multiplier:2.0}") double backoffMultiplier,
+            @Value("${payflow.webhook.scheduler.enabled:true}") boolean schedulerEnabled
     ) {
         this.endpointRepository = endpointRepository;
         this.deliveryRepository = deliveryRepository;
@@ -60,6 +62,7 @@ public class WebhookDispatcher {
         this.maxRetries = maxRetries;
         this.backoffInitialDelayMs = backoffInitialDelayMs;
         this.backoffMultiplier = backoffMultiplier;
+        this.schedulerEnabled = schedulerEnabled;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(timeoutMs))
                 .build();
@@ -146,6 +149,9 @@ public class WebhookDispatcher {
     @Scheduled(fixedDelay = 5000)
     @Transactional
     public void retryPendingDeliveries() {
+        if (!schedulerEnabled) {
+            return;
+        }
         List<WebhookDelivery> retries = deliveryRepository.findPendingRetries(Instant.now(), PageRequest.of(0, 20));
         for (WebhookDelivery delivery : retries) {
             endpointRepository.findById(delivery.getWebhookEndpointId()).ifPresent(endpoint -> {

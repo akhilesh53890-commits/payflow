@@ -27,21 +27,21 @@ public class StripeSimulator implements PaymentProvider {
         log.info("[StripeSimulator] Processing paymentId={} amount={} {}", request.paymentId(), request.amount(), request.currency());
 
         BigDecimal amount = request.amount();
-        String amountStr = amount.toPlainString();
+        BigDecimal fractional = amount.remainder(BigDecimal.ONE).setScale(2, java.math.RoundingMode.HALF_UP).abs();
 
         // Deterministic simulation rules based on amount cents
-        if (amountStr.endsWith(".99")) {
+        if (fractional.compareTo(new BigDecimal("0.99")) == 0) {
             log.warn("[StripeSimulator] Simulating DECLINE for amount={}", amount);
             return ProviderResponse.decline("card_declined", "Card was declined: Insufficient funds",
                     "{\"error\": {\"code\": \"card_declined\", \"decline_code\": \"insufficient_funds\"}}");
         }
 
-        if (amountStr.endsWith(".54")) {
+        if (fractional.compareTo(new BigDecimal("0.54")) == 0) {
             log.warn("[StripeSimulator] Simulating AMBIGUOUS TIMEOUT for amount={}", amount);
             return ProviderResponse.timeout("Read timed out after 5000ms connecting to Stripe API");
         }
 
-        if (amountStr.endsWith(".53")) {
+        if (fractional.compareTo(new BigDecimal("0.53")) == 0) {
             log.warn("[StripeSimulator] Simulating 503 SERVICE UNAVAILABLE for amount={}", amount);
             return ProviderResponse.unavailable("Stripe service temporarily unavailable (HTTP 503)");
         }

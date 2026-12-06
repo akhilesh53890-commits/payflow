@@ -169,10 +169,14 @@ public class RefundService {
 
             return dto;
 
-        } catch (Exception ex) {
+        } catch (RuntimeException ex) {
             log.error("Refund processing error for key={}: {}", idempotencyKey, ex.getMessage(), ex);
             idempotencyService.fail(merchantId, idempotencyKey);
             throw ex;
+        } catch (Exception ex) {
+            log.error("Unexpected error for key={}: {}", idempotencyKey, ex.getMessage(), ex);
+            idempotencyService.fail(merchantId, idempotencyKey);
+            throw new RuntimeException("Refund processing failed: " + ex.getMessage(), ex);
         }
     }
 

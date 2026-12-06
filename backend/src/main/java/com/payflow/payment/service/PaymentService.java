@@ -214,10 +214,14 @@ public class PaymentService {
             completeIdempotency(merchantId, idempotencyKey, 201, dto);
             return dto;
 
-        } catch (Exception ex) {
+        } catch (RuntimeException ex) {
             log.error("Payment processing error for key={}: {}", idempotencyKey, ex.getMessage(), ex);
             idempotencyService.fail(merchantId, idempotencyKey);
             throw ex;
+        } catch (Exception ex) {
+            log.error("Unexpected error for key={}: {}", idempotencyKey, ex.getMessage(), ex);
+            idempotencyService.fail(merchantId, idempotencyKey);
+            throw new RuntimeException("Payment processing failed: " + ex.getMessage(), ex);
         }
     }
 

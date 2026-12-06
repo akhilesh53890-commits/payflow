@@ -29,7 +29,7 @@ public class IdempotencyService {
 
     public record CachedResponse(int statusCode, String responseBody) {}
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public Optional<CachedResponse> startOrCheck(String merchantId, String idempotencyKey, Object payload) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return Optional.empty();
@@ -79,7 +79,7 @@ public class IdempotencyService {
         }
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void complete(String merchantId, String idempotencyKey, int statusCode, String responseBody) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return;
@@ -93,7 +93,7 @@ public class IdempotencyService {
         });
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void fail(String merchantId, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return;

@@ -1,6 +1,9 @@
 package com.payflow.refund;
 
 import com.payflow.common.exception.ConflictException;
+import com.payflow.identity.domain.Role;
+import com.payflow.identity.domain.User;
+import com.payflow.identity.repository.UserRepository;
 import com.payflow.merchant.domain.Merchant;
 import com.payflow.merchant.repository.MerchantRepository;
 import com.payflow.payment.domain.PaymentState;
@@ -36,12 +39,16 @@ public class RefundConcurrencyAndLimitsTest {
     @Autowired
     private MerchantRepository merchantRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     private String merchantId;
 
     @BeforeEach
     void setUp() {
         Merchant merchant = merchantRepository.findAll().stream().findFirst().orElseGet(() -> {
-            Merchant m = new Merchant(UUID.randomUUID().toString(), "Refund Test Merchant");
+            User user = userRepository.save(new User("refund-" + UUID.randomUUID() + "@test.local", "hashed", Role.MERCHANT));
+            Merchant m = new Merchant(user.getId(), "Refund Test Merchant");
             return merchantRepository.save(m);
         });
         merchantId = merchant.getId();
@@ -70,7 +77,18 @@ public class RefundConcurrencyAndLimitsTest {
         );
         assertThat(r1.amount()).isEqualByComparingTo("40.0000");
 
-        // 2. Second partial refund of $60.00 -> succeeds, status fully REFUNDED
+        // 2. Attempting refund of $60.01 while PARTIALLY_REFUNDED ($60.00 remaining) -> rejected by over-refund guard
+        assertThatThrownBy(() -> refundService.processRefund(
+                merchantId,
+                "idem_ref_over_" + UUID.randomUUID(),
+                new CreateRefundRequest(payment.id(), new BigDecimal("60.01"), "Over refund check"),
+                "test-user",
+                "127.0.0.1"
+        ))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("exceeds remaining refundable amount");
+
+        // 3. Second partial refund of $60.00 -> succeeds, status becomes fully REFUNDED
         RefundDto r2 = refundService.processRefund(
                 merchantId,
                 "idem_ref_2_" + UUID.randomUUID(),
@@ -80,16 +98,16 @@ public class RefundConcurrencyAndLimitsTest {
         );
         assertThat(r2.amount()).isEqualByComparingTo("60.0000");
 
-        // 3. Third refund attempt of even $0.01 -> rejected because remaining balance is 0.00!
+        // 4. Fourth refund attempt of even $0.01 on fully REFUNDED payment -> rejected!
         assertThatThrownBy(() -> refundService.processRefund(
                 merchantId,
                 "idem_ref_3_" + UUID.randomUUID(),
-                new CreateRefundRequest(payment.id(), new BigDecimal("0.01"), "Over refund"),
+                new CreateRefundRequest(payment.id(), new BigDecimal("0.01"), "Already fully refunded"),
                 "test-user",
                 "127.0.0.1"
         ))
                 .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("exceeds remaining refundable amount");
+                .hasMessageContaining("cannot be refunded");
     }
 }
 

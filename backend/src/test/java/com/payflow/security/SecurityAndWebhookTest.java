@@ -1,11 +1,16 @@
 package com.payflow.security;
 
 import com.payflow.common.exception.ValidationException;
+import com.payflow.identity.domain.Role;
+import com.payflow.identity.domain.User;
 import com.payflow.identity.dto.RegisterRequest;
 import com.payflow.identity.dto.TokenResponse;
+import com.payflow.identity.repository.UserRepository;
 import com.payflow.identity.service.JwtService;
 import com.payflow.identity.service.UserService;
+import com.payflow.merchant.domain.Merchant;
 import com.payflow.merchant.dto.ApiKeyDtos.ApiKeyCreatedResponse;
+import com.payflow.merchant.repository.MerchantRepository;
 import com.payflow.merchant.service.ApiKeyService;
 import com.payflow.webhook.security.SsrfProtectionValidator;
 import com.payflow.webhook.service.WebhookSignatureService;
@@ -36,10 +41,18 @@ public class SecurityAndWebhookTest {
     @Autowired
     private SsrfProtectionValidator ssrfValidator;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private MerchantRepository merchantRepository;
+
     @Test
     @DisplayName("I: Revoked API key is immediately rejected upon authentication")
     void testRevokedApiKeyIsRejected() {
-        String merchantId = UUID.randomUUID().toString();
+        User user = userRepository.save(new User("sec-" + UUID.randomUUID() + "@test.local", "hashed", Role.MERCHANT));
+        Merchant merchant = merchantRepository.save(new Merchant(user.getId(), "Security Test Merchant"));
+        String merchantId = merchant.getId();
         // Create an API key
         ApiKeyCreatedResponse key = apiKeyService.createApiKey(
                 merchantId, "Revocation Test Key", null);

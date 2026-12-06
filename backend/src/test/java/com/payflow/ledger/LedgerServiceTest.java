@@ -31,12 +31,11 @@ public class LedgerServiceTest {
     @DisplayName("D: Every posted journal balances per currency; unbalanced journals are strictly rejected")
     @Transactional
     void testUnbalancedJournalRejected() {
-        String merchId = UUID.randomUUID().toString();
         String debitAcct = "1010-TEST-CUST-USD";
         String creditAcct = "2010-TEST-MERCH-USD";
 
         ledgerService.getOrCreateAccount(null, debitAcct, "Customer Transit", AccountType.ASSET, "USD");
-        ledgerService.getOrCreateAccount(merchId, creditAcct, "Merchant Account", AccountType.LIABILITY, "USD");
+        ledgerService.getOrCreateAccount(null, creditAcct, "Merchant Account", AccountType.LIABILITY, "USD");
 
         // Attempt unbalanced journal: Debit $100.00, Credit $90.00
         PostJournalCommand unbalanced = new PostJournalCommand(
@@ -59,12 +58,11 @@ public class LedgerServiceTest {
     @DisplayName("D: Balanced journal succeeds and maintains correct derived balances")
     @Transactional
     void testBalancedJournalSucceeds() {
-        String merchId = UUID.randomUUID().toString();
         String debitAcct = "1010-BALANCED-CUST-USD";
         String creditAcct = "2010-BALANCED-MERCH-USD";
 
         ledgerService.getOrCreateAccount(null, debitAcct, "Customer Transit", AccountType.ASSET, "USD");
-        ledgerService.getOrCreateAccount(merchId, creditAcct, "Merchant Account", AccountType.LIABILITY, "USD");
+        ledgerService.getOrCreateAccount(null, creditAcct, "Merchant Account", AccountType.LIABILITY, "USD");
 
         PostJournalCommand balanced = new PostJournalCommand(
                 ReferenceType.PAYMENT,

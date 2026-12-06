@@ -1,6 +1,9 @@
 package com.payflow.idempotency;
 
 import com.payflow.common.exception.ConflictException;
+import com.payflow.identity.domain.Role;
+import com.payflow.identity.domain.User;
+import com.payflow.identity.repository.UserRepository;
 import com.payflow.merchant.domain.Merchant;
 import com.payflow.merchant.repository.MerchantRepository;
 import com.payflow.payment.dto.PaymentDtos.CreatePaymentRequest;
@@ -34,12 +37,16 @@ public class IdempotencyAndConcurrencyTest {
     @Autowired
     private PaymentRepository paymentRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     private String merchantId;
 
     @BeforeEach
     void setUp() {
         Merchant merchant = merchantRepository.findAll().stream().findFirst().orElseGet(() -> {
-            Merchant m = new Merchant(UUID.randomUUID().toString(), "Concurrency Test Merchant");
+            User user = userRepository.save(new User("idem-" + UUID.randomUUID() + "@test.local", "hashed", Role.MERCHANT));
+            Merchant m = new Merchant(user.getId(), "Concurrency Test Merchant");
             return merchantRepository.save(m);
         });
         merchantId = merchant.getId();

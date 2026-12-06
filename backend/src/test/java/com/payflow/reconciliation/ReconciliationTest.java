@@ -1,5 +1,10 @@
 package com.payflow.reconciliation;
 
+import com.payflow.identity.domain.Role;
+import com.payflow.identity.domain.User;
+import com.payflow.identity.repository.UserRepository;
+import com.payflow.merchant.domain.Merchant;
+import com.payflow.merchant.repository.MerchantRepository;
 import com.payflow.payment.domain.Payment;
 import com.payflow.payment.domain.PaymentState;
 import com.payflow.payment.repository.PaymentRepository;
@@ -27,13 +32,22 @@ public class ReconciliationTest {
     @Autowired
     private PaymentRepository paymentRepository;
 
+    @Autowired
+    private MerchantRepository merchantRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
     @Test
     @DisplayName("J: Reconciliation detects deliberately introduced discrepancy (orphan payment without ledger)")
     @Transactional
     void testReconciliationDetectsDiscrepancies() {
+        User user = userRepository.save(new User("recon-" + UUID.randomUUID() + "@test.local", "hashed", Role.MERCHANT));
+        Merchant merchant = merchantRepository.save(new Merchant(user.getId(), "Reconciliation Test Merchant"));
+
         // Deliberately introduce an orphan succeeded payment WITHOUT posting a ledger journal
         Payment orphanPayment = new Payment(
-                UUID.randomUUID().toString(),
+                merchant.getId(),
                 new BigDecimal("999.00"),
                 "USD",
                 "orphan@example.com",

@@ -1,5 +1,8 @@
 package com.payflow.provider;
 
+import com.payflow.identity.domain.Role;
+import com.payflow.identity.domain.User;
+import com.payflow.identity.repository.UserRepository;
 import com.payflow.merchant.domain.Merchant;
 import com.payflow.merchant.repository.MerchantRepository;
 import com.payflow.payment.domain.PaymentState;
@@ -29,12 +32,16 @@ public class ProviderAmbiguityAndTimeoutTest {
     @Autowired
     private MerchantRepository merchantRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     private String merchantId;
 
     @BeforeEach
     void setUp() {
         Merchant merchant = merchantRepository.findAll().stream().findFirst().orElseGet(() -> {
-            Merchant m = new Merchant(UUID.randomUUID().toString(), "Provider Test Merchant");
+            User user = userRepository.save(new User("prov-" + UUID.randomUUID() + "@test.local", "hashed", Role.MERCHANT));
+            Merchant m = new Merchant(user.getId(), "Provider Test Merchant");
             return merchantRepository.save(m);
         });
         merchantId = merchant.getId();
